@@ -1,0 +1,395 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Жигулевск: Дом у озера — Полный объем</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#000;color:#eee;font-family:Georgia,'Times New Roman',serif}
+#game,#chars,#inventory,#log{display:none} #game.active,#chars.active,#inventory.active,#log.active{display:block}
+.top{position:fixed;top:0;left:0;right:0;z-index:30;padding:8px 12px;background:linear-gradient(to bottom,rgba(0,0,0,.92),transparent);display:flex;gap:9px;overflow-x:auto}
+.top button{background:rgba(10,10,10,.82);color:#d8c19a;border:1px solid #4b382a;border-radius:999px;padding:8px 12px;white-space:nowrap}
+#scene{position:relative;width:100vw;height:100dvh;overflow:hidden;background:#000}
+#bg{position:absolute;inset:0;background-size:cover;background-position:center;filter:contrast(1.08) saturate(.9) brightness(.82)}
+#bg:after{content:"";position:absolute;inset:0;background:linear-gradient(to bottom,rgba(0,0,0,.05),rgba(0,0,0,.24) 45%,rgba(0,0,0,.86))}
+#portraitBox{position:absolute;left:2.2vw;bottom:14vh;width:min(24vw,260px);height:min(29vh,280px);z-index:5;border:2px solid #4c3828;background:#080808;box-shadow:0 12px 30px #000;overflow:hidden}
+#portrait{width:100%;height:100%;object-fit:cover}
+#dialog{position:absolute;left:calc(2.2vw + min(24vw,260px) + 18px);right:2.2vw;bottom:5vh;min-height:22vh;z-index:4;background:rgba(6,6,6,.84);border:2px solid #4c3828;box-shadow:0 12px 40px #000;padding:24px 28px}
+#name{color:#d8bc85;font-size:clamp(24px,3vw,40px);margin-bottom:10px}
+#text{font-size:clamp(18px,2.1vw,29px);line-height:1.32;color:#eadfcd}
+#nextHotspot{position:absolute;inset:0;z-index:3}
+#choices{position:absolute;left:calc(2.2vw + min(24vw,260px) + 18px);right:2.2vw;bottom:3vh;z-index:12;display:none;flex-direction:column;gap:10px}
+.choice{background:rgba(20,10,8,.96);border:2px solid #71412f;color:#f1dfbf;padding:14px 18px;font-size:clamp(17px,2vw,24px);text-align:left;border-radius:12px;box-shadow:0 8px 25px #000}
+#controls{position:absolute;bottom:1.2vh;left:calc(2.2vw + min(24vw,260px) + 18px);z-index:6;display:flex;gap:20px;color:#bfa987;font-size:14px}
+#cards{padding:70px 14px 20px;display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px;background:radial-gradient(circle at top,#201812,#050505);min-height:100vh}
+.card{border:2px solid #4c3828;background:#080808;min-height:310px;position:relative;overflow:hidden}
+.card.locked{filter:grayscale(1);opacity:.55}
+.card img{width:100%;height:350px;object-fit:cover;object-position:top}
+.card div{position:absolute;bottom:0;left:0;right:0;background:linear-gradient(to top,rgba(0,0,0,.96),transparent);padding:18px;color:#d8bc85;font-size:24px}
+#inventory,#log{padding:76px 14px 20px;background:#070707;min-height:100vh}
+.item,.line{border:1px solid #4c3828;background:#151515;border-radius:12px;padding:14px;margin:10px 0}
+.toast{position:fixed;left:12px;right:12px;bottom:12px;background:#17110d;border:1px solid #71412f;color:#f2d9af;padding:12px;z-index:50;border-radius:12px;display:none}
+@media(max-width:700px){
+ #portraitBox{left:14px;bottom:26vh;width:112px;height:144px}
+ #dialog{left:14px;right:14px;bottom:5vh;min-height:20vh;padding:16px 16px 42px}
+ #choices{left:14px;right:14px;bottom:4vh}
+ #name{font-size:24px} #text{font-size:18px}
+ #controls{left:26px;bottom:1.4vh;font-size:11px;gap:10px;flex-wrap:wrap}
+}
+</style>
+
+<style id="iphone-app-style">
+:root{
+  --safeTop: env(safe-area-inset-top);
+  --safeBottom: env(safe-area-inset-bottom);
+}
+body{
+  -webkit-user-select:none;
+  user-select:none;
+  -webkit-touch-callout:none;
+  overscroll-behavior:none;
+}
+.top{
+  padding-top:calc(8px + var(--safeTop)) !important;
+  backdrop-filter:blur(14px);
+  -webkit-backdrop-filter:blur(14px);
+}
+.top button{
+  min-height:38px;
+  font-size:14px;
+}
+#scene{
+  height:100svh !important;
+}
+#bg{
+  transition:background-image .35s ease, filter .35s ease, transform .35s ease;
+  transform:scale(1.02);
+}
+#portraitBox{
+  transition:opacity .25s ease, transform .25s ease;
+  animation:portraitIn .25s ease;
+}
+#dialog{
+  border-radius:18px 18px 0 0;
+  backdrop-filter:blur(8px);
+  -webkit-backdrop-filter:blur(8px);
+}
+#dialog.tapPulse{
+  animation:tapPulse .18s ease;
+}
+#text{
+  letter-spacing:.1px;
+}
+.choice{
+  min-height:56px;
+  backdrop-filter:blur(10px);
+  -webkit-backdrop-filter:blur(10px);
+}
+.choice:active{
+  transform:scale(.98);
+}
+#controls{
+  padding-bottom:var(--safeBottom);
+}
+.quickbar{
+  position:fixed;
+  right:10px;
+  top:calc(58px + var(--safeTop));
+  z-index:45;
+  display:flex;
+  flex-direction:column;
+  gap:8px;
+}
+.quickbar button{
+  width:44px;
+  height:44px;
+  border-radius:50%;
+  border:1px solid #4b382a;
+  background:rgba(10,10,10,.75);
+  color:#d8c19a;
+  font-size:18px;
+  backdrop-filter:blur(10px);
+}
+#saveToast{
+  position:fixed;
+  left:14px;
+  right:14px;
+  bottom:calc(14px + var(--safeBottom));
+  z-index:100;
+  background:rgba(18,12,8,.94);
+  color:#f2d9af;
+  border:1px solid #71412f;
+  border-radius:16px;
+  padding:14px;
+  display:none;
+  text-align:center;
+  box-shadow:0 12px 35px #000;
+}
+.startOverlay{
+  position:fixed;
+  inset:0;
+  z-index:200;
+  background:
+    linear-gradient(rgba(0,0,0,.25),rgba(0,0,0,.88)),
+    url('assets/bg_car_road.jpg') center/cover no-repeat;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  padding:24px;
+}
+.startCard{
+  max-width:420px;
+  width:100%;
+  text-align:center;
+  background:rgba(5,5,5,.74);
+  border:1px solid #5b3b2a;
+  border-radius:26px;
+  padding:26px 20px;
+  box-shadow:0 20px 60px #000;
+  backdrop-filter:blur(14px);
+}
+.startCard h1{
+  margin:0 0 10px;
+  font-size:34px;
+  color:#f2d9af;
+}
+.startCard p{
+  color:#d9c8ad;
+  line-height:1.4;
+  font-size:17px;
+}
+.startCard button{
+  width:100%;
+  margin-top:12px;
+  min-height:56px;
+  border:none;
+  border-radius:18px;
+  background:linear-gradient(#a51d1d,#5f0d0d);
+  color:white;
+  font-size:19px;
+  font-weight:800;
+}
+.startCard .ghostBtn{
+  background:rgba(255,255,255,.08);
+  border:1px solid #5b3b2a;
+}
+@keyframes portraitIn{
+  from{opacity:0;transform:translateY(8px) scale(.98)}
+  to{opacity:1;transform:none}
+}
+@keyframes tapPulse{
+  from{transform:scale(.997)}
+  to{transform:none}
+}
+@media(max-width:700px){
+  #portraitBox{
+    bottom:27vh !important;
+    left:12px !important;
+    width:112px !important;
+    height:146px !important;
+    border-radius:12px;
+  }
+  #dialog{
+    left:10px !important;
+    right:10px !important;
+    bottom:calc(4.5vh + var(--safeBottom)) !important;
+    min-height:22vh !important;
+    padding:16px 16px 48px !important;
+  }
+  #choices{
+    left:10px !important;
+    right:10px !important;
+    bottom:calc(4vh + var(--safeBottom)) !important;
+  }
+  #controls{
+    left:22px !important;
+    bottom:calc(1vh + var(--safeBottom)) !important;
+    opacity:.72;
+  }
+}
+</style>
+
+</head>
+<body>
+<div class="top">
+<button onclick="show('game')">История</button>
+<button onclick="show('chars')">Персонажи</button>
+<button onclick="show('inventory')">Улики / предметы</button>
+<button onclick="show('log')">Лог</button>
+<button onclick="resetGame()">Сначала</button>
+<button onclick="prev()">Назад</button>
+</div>
+<section id="game" class="active">
+<div id="scene">
+<div id="bg"></div>
+<div id="nextHotspot" onclick="advance()"></div>
+<div id="portraitBox"><img id="portrait"></div>
+<div id="dialog"><div id="name"></div><div id="text"></div></div>
+<div id="choices"></div>
+<div id="controls"><span>Назад</span><span>История</span><span>Пропуск</span><span>Авто</span><span>Сохранить</span><span>Опции</span></div>
+</div>
+</section>
+<section id="chars"><div id="cards"></div></section>
+<section id="inventory"><h1>Улики / предметы</h1><div id="invList"></div></section>
+<section id="log"><h1>Лог прохождения</h1><div id="logList"></div></section>
+<div class="toast" id="toast"></div>
+
+<div class="quickbar">
+  <button onclick="saveGame()" title="Сохранить">💾</button>
+  <button onclick="loadGame()" title="Загрузить">↩</button>
+  <button onclick="toggleAuto()" title="Авто">▶</button>
+</div>
+<div id="saveToast"></div>
+<div id="startOverlay" class="startOverlay">
+  <div class="startCard">
+    <h1>Жигулевск</h1>
+    <p>Дом у озера · интерактивный хоррор<br>Версия для iPhone</p>
+    <button onclick="startGameFresh()">Начать игру</button>
+    <button class="ghostBtn" onclick="loadGame()">Продолжить</button>
+  </div>
+</div>
+
+<script>
+const sprites={"vadim": {"main": "vadim_main.jpg", "calm": "vadim_calm.jpg", "smile": "vadim_smile.jpg", "sarcasm": "vadim_sarcasm.jpg", "campfire": "vadim_campfire.jpg", "anxious": "vadim_anxious.jpg", "scared": "vadim_scared.jpg", "shocked": "vadim_shocked.jpg", "angry": "vadim_angry.jpg", "tired": "vadim_tired.jpg"}, "alina": {"main": "alina_main.jpg", "calm": "alina_calm.jpg", "smile": "alina_smile.jpg", "sarcasm": "alina_sarcasm.jpg", "campfire": "alina_campfire.jpg", "scared": "alina_scared.jpg", "scream": "alina_scream.jpg", "cry": "alina_cry.jpg", "survival": "alina_survival.jpg"}, "diana": {"main": "diana_main.jpg", "calm": "diana_calm.jpg", "smile": "diana_smile.jpg", "sarcasm": "diana_sarcasm.jpg", "lake": "diana_lake.jpg", "scared": "diana_scared.jpg", "scream": "diana_scream.jpg", "cry": "diana_cry.jpg", "survival": "diana_survival.jpg"}, "rodion": {"main": "rodion_main.jpg", "calm": "rodion_calm.jpg", "thinking": "rodion_thinking.jpg", "suspicious": "rodion_suspicious.jpg", "hurt": "rodion_hurt.jpg", "smile": "rodion_smile.jpg", "scared": "rodion_scared.jpg", "wet": "rodion_wet.jpg", "angry": "rodion_angry.jpg"}, "gorin": {"main": "gorin_main.jpg", "smile": "gorin_smile.jpg", "serious": "gorin_serious.jpg", "scream": "gorin_scream.jpg", "angry": "gorin_angry.jpg", "fear": "gorin_fear.jpg"}, "matis": {"main": "matis_main.jpg", "calm": "matis_calm.jpg", "smile": "matis_smile.jpg", "thinking": "matis_thinking.jpg", "sarcasm": "matis_sarcasm.jpg", "angry": "matis_angry.jpg", "anxious": "matis_anxious.jpg"}, "dinislam": {"main": "dinislam_main.jpg", "smile": "dinislam_smile.jpg", "sarcasm": "dinislam_sarcasm.jpg", "angry": "dinislam_angry.jpg", "shock": "dinislam_shock.jpg", "lazy": "dinislam_lazy.jpg", "serious": "dinislam_serious.jpg"}, "andrey": {"main": "andrey_main.jpg", "wild": "andrey_wild.jpg"}};
+const cards={"vadim": "card_vadim.jpg", "alina": "card_alina.jpg", "diana": "card_diana.jpg", "rodion": "card_rodion.jpg", "matis": "card_matis.jpg", "gorin": "card_gorin.jpg", "dinislam": "card_dinislam.jpg", "andrey": "card_andrey.jpg"};
+const bgs={"car_road": "bg_car_road.jpg", "house": "bg_house.svg", "cabin": "bg_cabin.svg", "campfire": "bg_campfire.svg", "lake": "bg_lake.svg", "forest": "bg_forest.svg", "bushes": "bg_bushes.svg", "cave": "bg_cave.svg"};
+const story={"start": {"bg": "car_road", "speaker": "narrator", "text": "Акт 1. Старт. Это интерактивная игра по мотивам ужасов. Читайте историю и делайте свой выбор. Внимательно читайте историю, ищите подсказки.", "next": "a1_road"}, "a1_road": {"bg": "car_road", "speaker": "narrator", "text": "Ландшафт: лето, машина, дорога. Компания едет в машине по мрачнеющей лесной трассе.", "next": "a1_vadim_1"}, "a1_vadim_1": {"bg": "car_road", "speaker": "vadim", "text": "Хей, хорошо что мы наконец сможем собраться сегодня, жду не дождусь когда мы приедем.", "emotion": "smile", "next": "a1_dinis_1"}, "a1_dinis_1": {"bg": "car_road", "speaker": "dinislam", "text": "Да уж, этих упырков хрен соберешь вместе, а кстати Пидоракула приедет?", "emotion": "sarcasm", "next": "a1_diana_1"}, "a1_diana_1": {"bg": "car_road", "speaker": "diana", "text": "Ребят хватит поясничать, если ты про Никона, то мы его не звали.. кстати где это мы?", "emotion": "calm", "next": "a1_vadim_2"}, "a1_vadim_2": {"bg": "car_road", "speaker": "vadim", "text": "Мы подъезжаем к моему родному городу Жигулевск, здесь мы будем собирать нашу алко тусу в одном лесном лакшери домике.", "emotion": "calm", "next": "a1_dinis_2"}, "a1_dinis_2": {"bg": "car_road", "speaker": "dinislam", "text": "Я уже устал от вас, когда мы уже приед..", "emotion": "lazy", "next": "a1_rodion_1"}, "a1_rodion_1": {"bg": "car_road", "speaker": "rodion", "text": "Хватит уже ныть …", "emotion": "calm", "next": "a1_diana_vadim"}, "a1_diana_vadim": {"bg": "car_road", "speaker": "diana", "text": "Динислам заткнись!", "emotion": "sarcasm", "next": "a1_vadim_zat"}, "a1_vadim_zat": {"bg": "car_road", "speaker": "vadim", "text": "Динислам заткнись!", "emotion": "sarcasm", "next": "a1_rodion_place"}, "a1_rodion_place": {"bg": "house", "speaker": "rodion", "text": "Мы на месте, выходим.", "emotion": "calm", "next": "a1_vadim_bags"}, "a1_vadim_bags": {"bg": "house", "speaker": "vadim", "text": "Ребята уже должны быть где то рядом, давайте пока достанем вещи первой необходимости и не забудьте горелку для розжига…", "emotion": "calm", "next": "a1_second_car"}, "a1_second_car": {"bg": "house", "speaker": "narrator", "text": "Подъезжает вторая машина…", "next": "a1_gorin_yo"}, "a1_gorin_yo": {"bg": "house", "speaker": "gorin", "text": "Йоооооооой, я ваш рот еб..", "emotion": "smile", "next": "a1_alina_stop"}, "a1_alina_stop": {"bg": "house", "speaker": "alina", "text": "Сережа! Перестань поясничать", "emotion": "calm", "next": "a1_matis_ing"}, "a1_matis_ing": {"bg": "house", "speaker": "matis", "text": "Всем привет, Динислам ты взял тот ингредиент о котором я тебя просил? Для своего фирменного коктейля", "emotion": "calm", "next": "a1_dinis_forget"}, "a1_dinis_forget": {"bg": "house", "speaker": "dinislam", "text": "… я похоже забыл его дома…", "emotion": "lazy", "next": "a1_matis_signal"}, "a1_matis_signal": {"bg": "house", "speaker": "matis", "text": "Ладно.. разберемся.. вот черт.. тут даже связи нет!", "emotion": "anxious", "next": "a1_vadim_nature"}, "a1_vadim_nature": {"bg": "house", "speaker": "vadim", "text": "Убираем телефончики воссоединяемся с природой, хватайте пакеты и заходим, нас ждет дедок который отдаст нам ключи от дома..", "emotion": "smile", "next": "a1_house_desc"}, "a1_house_desc": {"bg": "house", "speaker": "narrator", "text": "Дом у озера выглядит заброшенным.", "next": "a1_dinis_house"}, "a1_dinis_house": {"bg": "house", "speaker": "dinislam", "text": "Да уж больше похоже на заброшенную больницу для душевно больных… вот у нас в Дагестане..", "emotion": "sarcasm", "next": "a1_gorin_no"}, "a1_gorin_no": {"bg": "house", "speaker": "gorin", "text": "Никто не хочет этого слышать денислам.. я уже хочу опрокинуть пивка и петь на гитаре непристойные песни", "emotion": "smile", "next": "a1_ded_appears"}, "a1_ded_appears": {"bg": "house", "speaker": "narrator", "text": "А вот и он: мрачный дед стоит на крыльце дома и наблюдает за ребятами.", "next": "a1_ded_cough", "unlock": "ded"}, "a1_ded_cough": {"bg": "house", "speaker": "ded", "text": "Кашель …кхе кхе", "next": "a1_ded_8"}, "a1_ded_8": {"bg": "house", "speaker": "ded", "text": "Вот они.. Вы говорили вас будет 8.. хрен с вами заходите в дом", "next": "a1_diana_house"}, "a1_diana_house": {"bg": "house", "speaker": "diana", "text": "Ну хоть раз я согласна с динисламом, домик просто вау…", "emotion": "calm", "next": "a1_ded_break"}, "a1_ded_break": {"bg": "house", "speaker": "ded", "text": "Ничего не ломайте! Приеду проверю", "next": "a1_matis_sopli"}, "a1_matis_sopli": {"bg": "house", "speaker": "matis", "text": "Да здесь за что не возьмись на соплях держится", "emotion": "thinking", "next": "a1_matis_break"}, "a1_matis_break": {"bg": "house", "speaker": "narrator", "text": "Хряськ. Что-то сломал Матис. На его лице застыло искривленное выражение стыда.", "next": "a1_ded_warn"}, "a1_ded_warn": {"bg": "house", "speaker": "ded", "text": "Гхк… я вас предупредил… и еще кое что… ночью не покидайте дом..", "next": "a1_vadim_chiki"}, "a1_vadim_chiki": {"bg": "house", "speaker": "vadim", "text": "Да ладно дедуля все будет чики пуки за нас не волнуйтесь!)", "emotion": "smile", "next": "a1_ded_light"}, "a1_ded_light": {"bg": "house", "speaker": "ded", "text": "И помните… не выходите из дома и держитесь на све…", "next": "a1_door"}, "a1_door": {"bg": "house", "speaker": "narrator", "text": "Вадим закрывает перед носом деда дверь. Дверь захлопнулась.", "next": "a1_vadim_party"}, "a1_vadim_party": {"bg": "cabin", "speaker": "vadim", "text": "Ну что? Все Не так уж и плохо, приберемся и начнем тусу!", "emotion": "smile", "next": "a1_choice"}, "a1_choice": {"bg": "cabin", "speaker": "narrator", "text": "Первый свободный момент в доме. Что сделать?", "choices": [{"text": "Осмотреть дом внимательнее", "next": "a1_photo", "effects": {"clues": ["Старая фотография 1987 года"], "stats": {"logic": 1}}}, {"text": "Поддержать тусу Вадима", "next": "a2_start", "effects": {"stats": {"bravery": 1}, "notes": ["Ты решил не портить вечер."]}}, {"text": "Вспомнить слова деда", "next": "a1_ded_note", "effects": {"notes": ["Предупреждение деда звучит подозрительно."], "stats": {"logic": 1}}}]}, "a1_photo": {"bg": "cabin", "speaker": "narrator", "text": "Ты находишь старую фотографию. На ней восемь человек у этого же дома. Дата: 1987 год. Лица почему-то кажутся знакомыми.", "next": "a2_start"}, "a1_ded_note": {"bg": "cabin", "speaker": "diana", "text": "Надо было его дослушать. Что он хотел сказать про свет?", "emotion": "calm", "next": "a2_start"}, "a2_start": {"bg": "cabin", "speaker": "narrator", "text": "Акт 2. В доме становится темнее. Горин вешает гирлянду.", "next": "a2_gorin_even"}, "a2_gorin_even": {"bg": "cabin", "speaker": "gorin", "text": "Алина ну что там? Ровно?", "emotion": "serious", "next": "a2_alina_up"}, "a2_alina_up": {"bg": "cabin", "speaker": "alina", "text": "Чуть чуть повыше", "emotion": "calm", "next": "a2_gorin_oh"}, "a2_gorin_oh": {"bg": "cabin", "speaker": "gorin", "text": "Ох…", "emotion": "serious", "next": "a2_rodion_ng"}, "a2_rodion_ng": {"bg": "cabin", "speaker": "rodion", "text": "Где вы это отрыли? У нас Новый год?", "emotion": "suspicious", "next": "a2_alina_attic"}, "a2_alina_attic": {"bg": "cabin", "speaker": "alina", "text": "Валялось на чердаке, думаю не лишним будет добавить немного праздника и уюта..)", "emotion": "smile", "next": "a2_gorin_ladder"}, "a2_gorin_ladder": {"bg": "cabin", "speaker": "gorin", "text": "Чуть не разбился пока лазил за ней) лестница совсем старая..", "emotion": "smile", "next": "a2_alina_news"}, "a2_alina_news": {"bg": "cabin", "speaker": "alina", "text": "А еще я нашла там газету… в ней пишут что пол года назад в этом заповеднике пропала группа туристов…", "emotion": "scared", "next": "a2_matis_boombox", "effects": {"clues": ["Газета о пропавшей группе туристов"]}}, "a2_matis_boombox": {"bg": "cabin", "speaker": "matis", "text": "Хорошо что мы взяли с собой бумбокс, в этом доме не черта нет кроме радио, даже телека нет.", "emotion": "thinking", "next": "a2_rodion_track"}, "a2_rodion_track": {"bg": "cabin", "speaker": "rodion", "text": "Давай врубай мой любимый трек « Эта сука плакала»", "emotion": "smile", "next": "a2_matis_playlist"}, "a2_matis_playlist": {"bg": "cabin", "speaker": "matis", "text": "Твою мать тут же связи нет, мой плейлист плачет в сторонке", "emotion": "anxious", "next": "a2_gorin_cry"}, "a2_gorin_cry": {"bg": "cabin", "speaker": "gorin", "text": "Так все таки плакала или нет?", "emotion": "smile", "next": "a2_gorin_bluetooth"}, "a2_gorin_bluetooth": {"bg": "cabin", "speaker": "gorin", "text": "Но я подготовился  и скачал в дорогу свои любимые песни давай сюда блютуз", "emotion": "smile", "next": "a2_vadim_out"}, "a2_vadim_out": {"bg": "cabin", "speaker": "vadim", "text": "Че мы будем в доме тухнуть? Пошлите на улицу разведем костер возьмем гитарку, нужно воздухом дышать", "emotion": "smile", "next": "a2_diana_yes"}, "a2_diana_yes": {"bg": "cabin", "speaker": "diana", "text": "Я согласна, нечего дома сидеть", "emotion": "smile", "next": "a2_alina_late"}, "a2_alina_late": {"bg": "cabin", "speaker": "alina", "text": "Время уже поздне.. может все таки в доме посидим", "emotion": "scared", "next": "a2_gorin_out"}, "a2_gorin_out": {"bg": "cabin", "speaker": "gorin", "text": "Никто не хочет это слышать, все выходим на улицу", "emotion": "smile", "next": "a2_fire"}, "a2_fire": {"bg": "campfire", "speaker": "rodion", "text": "Разжигаем костер! Где горелка?", "emotion": "calm", "next": "a2_vadim_gorelka"}, "a2_vadim_gorelka": {"bg": "campfire", "speaker": "vadim", "text": "Ну я так и знал, ее оставили в машине, Горин сходи за ней", "emotion": "calm", "next": "a2_gorin_why"}, "a2_gorin_why": {"bg": "campfire", "speaker": "gorin", "text": "Почему я? Хер с вами", "emotion": "sarcasm", "next": "a2_burn_choice"}, "a2_burn_choice": {"bg": "campfire", "speaker": "narrator", "text": "Горин пошел в сторону машины. Выбор:", "choices": [{"text": "Пойти в машину за горелкой", "next": "a2_car_knife", "effects": {"items": ["Горелка", "Охотничий нож"], "flags": {"knife": true}, "notes": ["Горин нашел охотничий нож в багажнике."]}}, {"text": "Нащупать зажигалку в кармане", "next": "a2_lighter", "effects": {"items": ["Зажигалка"], "flags": {"knife": false}}}]}, "a2_car_knife": {"bg": "campfire", "speaker": "narrator", "text": "Горин открывает машину и видит в багажнике охотничий нож. Мало ли для чего пригодится — повесил его на ремень. Немного покапошившись находит горелку.", "next": "a2_gorin_fire"}, "a2_gorin_fire": {"bg": "campfire", "speaker": "gorin", "text": "А вот и я!", "emotion": "smile", "next": "a2_fire_party"}, "a2_lighter": {"bg": "campfire", "speaker": "gorin", "text": "О ребят, так у меня же есть зажигалка в кармане", "emotion": "smile", "next": "a2_lighter_fail"}, "a2_lighter_fail": {"bg": "campfire", "speaker": "narrator", "text": "Горин радостно выкрикивает «да будет огонь» и ловко чиркает зажигалкой в надежде эффектного огня из рук, но не всегда получается все с первого раза.", "next": "a2_rodion_lighter"}, "a2_rodion_lighter": {"bg": "campfire", "speaker": "rodion", "text": "Дай сюда криворукий", "emotion": "angry", "next": "a2_fire_party"}, "a2_fire_party": {"bg": "campfire", "speaker": "matis", "text": "Начнем с пива или с моего коктейля?)", "emotion": "smile", "next": "a2_diana_beer"}, "a2_diana_beer": {"bg": "campfire", "speaker": "diana", "text": "Я хочу пивасик пока что", "emotion": "smile", "next": "a2_alina_beer"}, "a2_alina_beer": {"bg": "campfire", "speaker": "alina", "text": "Да давайте не будем понижать градус", "emotion": "calm", "next": "a2_sing"}, "a2_sing": {"bg": "campfire", "speaker": "narrator", "text": "Матис раздал всем по пивасу. Ребята весело играют на гитаре и поют.", "next": "a2_dinis_story"}, "a2_dinis_story": {"bg": "campfire", "speaker": "dinislam", "text": "Вадим а ты говорил что здесь мистическое место вроде как?", "emotion": "sarcasm", "next": "a2_vadim_story"}, "a2_vadim_story": {"bg": "campfire", "speaker": "vadim", "text": "Время охуительных историй присаживайтесь поудобнее", "emotion": "sarcasm", "next": "a2_diana_no"}, "a2_diana_no": {"bg": "campfire", "speaker": "diana", "text": "Он щас опять нас пугать начнет не надо", "emotion": "sarcasm", "next": "a2_vadim_soldier"}, "a2_vadim_soldier": {"bg": "campfire", "speaker": "vadim", "text": "Не ссы солдат", "emotion": "sarcasm", "next": "a2_vadim_lore"}, "a2_vadim_lore": {"bg": "campfire", "speaker": "vadim", "text": "В этих окрестностях обитает ужас… Нечто породило здесь тьму и обитает тут столетиями. Эту историю мне рассказывал мой дед. Что ему это рассказывал его дед, а его дед его деду…", "emotion": "campfire", "next": "a2_vadim_konor"}, "a2_vadim_konor": {"bg": "campfire", "speaker": "vadim", "text": "Один маленький мальчик жил со своей семьей в домике у озера. Мальчик гулял у дома когда рандомная старушка подошла к нему со спины и сделала удушающий, но он так и не смог выбраться из него, ведь его звали Конор…", "emotion": "smile", "next": "a2_alina_stop_story"}, "a2_alina_stop_story": {"bg": "campfire", "speaker": "alina", "text": "Ужас какой, все хватит нести эту чушь", "emotion": "scared", "next": "a2_diana_beautiful"}, "a2_diana_beautiful": {"bg": "campfire", "speaker": "diana", "text": "А начиналось так красиво….", "emotion": "sarcasm", "next": "a2_alina_ded"}, "a2_alina_ded": {"bg": "campfire", "speaker": "alina", "text": "Меня насторожили слова этого деда… он странный.. говорил чтобы мы не покидали дом ночью", "emotion": "scared", "next": "a2_vadim_relax"}, "a2_vadim_relax": {"bg": "campfire", "speaker": "vadim", "text": "Алина ну что может произойти? Мы культурно отдыхаем никому не мешаем, здесь глухомань, мы раз в сто лет собрались вместе, так давайте расслабимся окей?", "emotion": "sarcasm", "next": "a2_bush_noise"}, "a2_bush_noise": {"bg": "campfire", "speaker": "narrator", "text": "Какая то хрень шоркает кусты вдалеке. Замечает это только Алина и еще больше напрягается.", "next": "a2_matis_beer"}, "a2_matis_beer": {"bg": "campfire", "speaker": "matis", "text": "В доме есть еще пиво пойду принесу", "emotion": "calm", "next": "a2_lake_diana"}, "a2_lake_diana": {"bg": "lake", "speaker": "diana", "text": "Пошли искупаемся в озере это весело", "emotion": "smile", "next": "a2_lake_rodion"}, "a2_lake_rodion": {"bg": "lake", "speaker": "rodion", "text": "Да чтобы тебя головастики сожрали вперед", "emotion": "suspicious", "next": "a2_lake_diana2"}, "a2_lake_diana2": {"bg": "lake", "speaker": "diana", "text": "Пошли в воду", "emotion": "smile", "next": "a2_lake_shadow"}, "a2_lake_shadow": {"bg": "lake", "speaker": "narrator", "text": "Родион с Дианой прыгают в воду с мостика. Плавают. Брызгаются. Под водой что то за ними наблюдает. Подплывает все ближе.", "next": "a2_andrey_appear"}, "a2_andrey_appear": {"bg": "bushes", "speaker": "narrator", "text": "И тут из кустов выбегает тип с блестящим лицом и кричит. У него картонка в руках, он голый. Все ребята в шоке встают вперед перед женским полом. Горин сзади Алины.", "next": "a2_gorin_who", "effects": {"unlock": ["andrey"], "clues": ["Следы когтей на спине Андрея"]}}, "a2_gorin_who": {"bg": "bushes", "speaker": "gorin", "text": "Кто ты чего ты хочешь?!", "emotion": "serious", "next": "a2_andrey_words"}, "a2_andrey_words": {"bg": "bushes", "speaker": "andrey", "text": "Авеле дурукульбе", "emotion": "wild", "next": "a2_vadim_who"}, "a2_vadim_who": {"bg": "bushes", "speaker": "vadim", "text": "Ты кто блять такой?", "emotion": "shocked", "next": "a2_andrey_mother"}, "a2_andrey_mother": {"bg": "bushes", "speaker": "andrey", "text": "Я твою мать инста самка и я твоя мать", "emotion": "wild", "next": "a2_andrey_choice"}, "a2_andrey_choice": {"bg": "bushes", "speaker": "rodion", "text": "Родион выбегает на него с палкой.", "choices": [{"text": "Ударить", "next": "a2_andrey_hit", "effects": {"flags": {"andreyHelp": false}, "notes": ["Андрей запомнил агрессию. Это повлияет на сцену Родиона."]}}, {"text": "Не бить", "next": "a2_andrey_spare", "effects": {"flags": {"andreyHelp": true}, "notes": ["Андрей не считает группу врагами. Он может помочь позже."]}}], "emotion": "angry"}, "a2_andrey_hit": {"bg": "bushes", "speaker": "narrator", "text": "Чувак убегает обратно в кусты. На спине у него были следы от когтей.", "next": "a2_after_andrey"}, "a2_andrey_spare": {"bg": "bushes", "speaker": "narrator", "text": "Родион не бьет Андрея. Чувак убегает обратно в кусты. На спине у него были следы от когтей.", "next": "a2_after_andrey"}, "a2_after_andrey": {"bg": "campfire", "speaker": "diana", "text": "Что это было вообще?", "emotion": "scared", "next": "a2_dinis_like"}, "a2_dinis_like": {"bg": "campfire", "speaker": "dinislam", "text": "Хз псих какой то, но мне понравилось", "emotion": "smile", "next": "a2_matis_return"}, "a2_matis_return": {"bg": "campfire", "speaker": "matis", "text": "Что я пропустил?", "emotion": "calm", "next": "a2_gorin_matis"}, "a2_gorin_matis": {"bg": "campfire", "speaker": "gorin", "text": "Да так, думаю ты бы за нас выскочил в случае чего", "emotion": "sarcasm", "next": "a2_matis_che"}, "a2_matis_che": {"bg": "campfire", "speaker": "matis", "text": "Че?", "emotion": "thinking", "next": "a2_gorin_nothing"}, "a2_gorin_nothing": {"bg": "campfire", "speaker": "gorin", "text": "Да так ничего…)", "emotion": "smile", "next": "a2_vadim_home"}, "a2_vadim_home": {"bg": "campfire", "speaker": "vadim", "text": "Ну такого даже я не мог ожидать это пиздосики, Пошлите в дом", "emotion": "shocked", "next": "a2_alina_gorin"}, "a2_alina_gorin": {"bg": "bushes", "speaker": "narrator", "text": "Все заходят в дом кроме Горина и Алины.", "next": "a2_gorin_alina"}, "a2_gorin_alina": {"bg": "bushes", "speaker": "gorin", "text": "Что с тобой? Ты какая то взволнованная", "emotion": "serious", "next": "a2_alina_ok"}, "a2_alina_ok": {"bg": "bushes", "speaker": "alina", "text": "Да так ничего… все в порядке", "emotion": "scared", "next": "a2_bush_again"}, "a2_bush_again": {"bg": "bushes", "speaker": "narrator", "text": "Кусты снова зашевелились.", "next": "a2_gorin_threat"}, "a2_gorin_threat": {"bg": "bushes", "speaker": "gorin", "text": "Эй псих, если будешь и дальше нас пугать я тебе лицо сломаю йооой", "emotion": "angry", "next": "a2_gorin_drag"}, "a2_gorin_drag": {"bg": "forest", "speaker": "narrator", "text": "Кусты шевелятся опять. Горин пошел в сторону кустов взяв с собой палку и тыкнул в них.", "next": "a2_gorin_drag2"}, "a2_gorin_drag2": {"bg": "forest", "speaker": "gorin", "text": "Эй я тебе говорю!", "emotion": "angry", "next": "a2_taken"}, "a2_taken": {"bg": "forest", "speaker": "narrator", "text": "Горина утащило что то невиданное в сторону леса.", "next": "a2_alina_scream"}, "a2_alina_scream": {"bg": "forest", "speaker": "alina", "text": "ААААА!", "emotion": "scream", "next": "a2_vadim_what"}, "a2_vadim_what": {"bg": "forest", "speaker": "vadim", "text": "Что случилось?", "emotion": "shocked", "next": "a2_alina_taken"}, "a2_alina_taken": {"bg": "forest", "speaker": "alina", "text": "Что то утащило Горина в лес, я не знаю!", "emotion": "cry", "next": "a2_rodion_search"}, "a2_rodion_search": {"bg": "forest", "speaker": "rodion", "text": "Нужно идти его искать", "emotion": "angry", "next": "a2_torch_choice"}, "a2_torch_choice": {"bg": "forest", "speaker": "narrator", "text": "Динислам подобрал палку у потухшего костра и порвал полотенце. Что получилось?", "choices": [{"text": "Сделать факел", "next": "a3_with_torch", "effects": {"items": ["Факел"], "flags": {"torch": true}, "notes": ["Ребята идут в лес с огнем."]}}, {"text": "Не смог зажечь факел", "next": "a3_no_torch", "effects": {"flags": {"torch": false}, "notes": ["Ребята идут в лес в кромешной тьме."]}}]}, "a3_no_torch": {"bg": "forest", "speaker": "narrator", "text": "Акт 3. Если нет факела. Ребята заходят в лес, в нем совсем ничего не видно и слышат крики о помощи.", "next": "a3_nt_matis"}, "a3_nt_matis": {"bg": "forest", "speaker": "matis", "text": "Нужно идти в сторону криков", "emotion": "anxious", "next": "a3_nt_vadim_back"}, "a3_nt_vadim_back": {"bg": "forest", "speaker": "vadim", "text": "Может пойдем назад?", "emotion": "anxious", "next": "a3_nt_dinis"}, "a3_nt_dinis": {"bg": "forest", "speaker": "dinislam", "text": "Нет у нас пути назад", "emotion": "serious", "next": "a3_nt_vadim_show"}, "a3_nt_vadim_show": {"bg": "forest", "speaker": "vadim", "text": "Пойдем, я покажу", "emotion": "anxious", "next": "a3_nt_diana"}, "a3_nt_diana": {"bg": "forest", "speaker": "diana", "text": "Может ну его нахер я боюсь темноты…", "emotion": "scared", "next": "a3_nt_rodion"}, "a3_nt_rodion": {"bg": "forest", "speaker": "rodion", "text": "Ты че сарделька майонезная он наш друг мы должны его спасти", "emotion": "angry", "next": "a3_nt_panic"}, "a3_nt_panic": {"bg": "forest", "speaker": "narrator", "text": "Диану окутывает паника.", "next": "a3_nt_diana_run"}, "a3_nt_diana_run": {"bg": "forest", "speaker": "diana", "text": "Нет! Я не могу!", "emotion": "scream", "next": "a3_nt_rodion_run"}, "a3_nt_rodion_run": {"bg": "forest", "speaker": "rodion", "text": "Диана стой!", "emotion": "angry", "next": "a3_nt_left"}, "a3_nt_left": {"bg": "forest", "speaker": "narrator", "text": "Вадим, Матис, Динислам и Алина остались стоять в лесу.", "next": "a3_nt_vadim_die"}, "a3_nt_vadim_die": {"bg": "forest", "speaker": "vadim", "text": "Ну пиздец мы все умрем теперь нахрен", "emotion": "anxious", "next": "a3_nt_dinis_go"}, "a3_nt_dinis_go": {"bg": "forest", "speaker": "dinislam", "text": "Нужно идти дальше…", "emotion": "serious", "next": "a3_nt_gorin"}, "a3_nt_gorin": {"bg": "forest", "speaker": "gorin", "text": "Помогите!", "emotion": "fear", "next": "a3_nt_walk"}, "a3_nt_walk": {"bg": "forest", "speaker": "narrator", "text": "Ребята идут в сторону криков в полной темноте…", "next": "a3_nt_matis_alina"}, "a3_nt_matis_alina": {"bg": "forest", "speaker": "matis", "text": "Алина что ты видела когда Горина утащили?", "emotion": "thinking", "next": "a3_nt_alina_big"}, "a3_nt_alina_big": {"bg": "forest", "speaker": "alina", "text": "Я не видела ничего, но наверняка это кто то огромный", "emotion": "scared", "next": "a3_rodion_ghost"}, "a3_rodion_ghost": {"bg": "forest", "speaker": "narrator", "text": "Родион бежит за Дианой и не видит больше ее очертаний. Он понимает что заблудился и зовет ее. Но вместо отзыва Дианы он слышит пение.", "next": "a3_ghost_girl"}, "a3_ghost_girl": {"bg": "forest", "speaker": "narrator", "text": "Размывая очертания, перед ним появляется молодая девушка. Она сияет. Родион замер от такой красоты. Она начала манить его к себе.", "next": "a3_ghost_choice"}, "a3_ghost_choice": {"bg": "forest", "speaker": "rodion", "text": "Родион мелкими шагами идет к ней…", "choices": [{"text": "Продолжить идти к девушке", "next": "a3_ghost_check"}, {"text": "Попытаться отступить", "next": "a3_ghost_safe", "effects": {"notes": ["Родион сопротивляется видению."]}}], "emotion": "scared"}, "a3_ghost_check": {"bg": "forest", "speaker": "narrator", "text": "Сработают ли последствия выбора с Андреем?", "condition": {"flag": "andreyHelp", "true": "a3_andrey_saves", "false": "a3_rodion_death"}}, "a3_andrey_saves": {"bg": "forest", "speaker": "narrator", "text": "Андрей кидает камнем в Родиона. Тот очухался, а призрак растворился. Родион бежит в сторону лагеря.", "next": "a3_gorin_part"}, "a3_rodion_death": {"bg": "forest", "speaker": "narrator", "text": "Родион идет к призраку мелкими шагами и в попытках обнять ее она превращается в старуху. Родион от испуга проваливается сквозь призрака и падает со скалы.", "next": "a3_gorin_part", "effects": {"notes": ["Родион погиб/пропал в лесу из-за видения."]}}, "a3_ghost_safe": {"bg": "forest", "speaker": "narrator", "text": "Родион отступает. Пение стихает. Он понимает, что лес пытается разделить их.", "next": "a3_gorin_part"}, "a3_with_torch": {"bg": "forest", "speaker": "narrator", "text": "Акт 3. Ребята заходят в лес благодаря факелу, уверенно двигаются вперед и слышат крики о помощи.", "next": "a3_t_matis"}, "a3_t_matis": {"bg": "forest", "speaker": "matis", "text": "Нужно идти в сторону криков", "emotion": "anxious", "next": "a3_t_diana"}, "a3_t_diana": {"bg": "forest", "speaker": "diana", "text": "Может ну его нахер я боюсь вообще…", "emotion": "scared", "next": "a3_t_rodion"}, "a3_t_rodion": {"bg": "forest", "speaker": "rodion", "text": "Ты че сарделька майонезная он наш друг мы должны его спасти", "emotion": "angry", "next": "a3_t_vadim_stay"}, "a3_t_vadim_stay": {"bg": "forest", "speaker": "vadim", "text": "Хорошая идея вы идите, а я останусь здесь посторожу лагерь", "emotion": "sarcasm", "next": "a3_t_diana_ok"}, "a3_t_diana_ok": {"bg": "forest", "speaker": "diana", "text": "Хорошо идем", "emotion": "calm", "next": "a3_t_rodion_all"}, "a3_t_rodion_all": {"bg": "forest", "speaker": "rodion", "text": "Мы идем все вместе, мы же не тупые америкосы которые разделяются и умирают по одному…", "emotion": "angry", "next": "a3_t_vadim_feed"}, "a3_t_vadim_feed": {"bg": "forest", "speaker": "vadim", "text": "Да поэтому мы решили всей пачкой нафидить…", "emotion": "sarcasm", "next": "a3_t_gorin"}, "a3_t_gorin": {"bg": "forest", "speaker": "gorin", "text": "Помогите мне рот ебут…", "emotion": "fear", "next": "a3_t_rodion_dir"}, "a3_t_rodion_dir": {"bg": "forest", "speaker": "rodion", "text": "Крики доносятся оттуда! Алина что ты видела?", "emotion": "angry", "next": "a3_t_alina"}, "a3_t_alina": {"bg": "forest", "speaker": "alina", "text": "Я не разглядела совсем ничего! Горина просто утащили, кто то очень сильный", "emotion": "scared", "next": "a3_cave_first"}, "a3_cave_first": {"bg": "cave", "speaker": "matis", "text": "Видимо это здесь…", "emotion": "thinking", "next": "a3_gorin_part"}, "a3_gorin_part": {"bg": "forest", "speaker": "narrator", "text": "В то время Горина очень быстро тащат в глубь леса.", "next": "a3_gorin_scream"}, "a3_gorin_scream": {"bg": "forest", "speaker": "gorin", "text": "ААААА", "emotion": "fear", "next": "a3_monster_desc"}, "a3_monster_desc": {"bg": "forest", "speaker": "narrator", "text": "В глазах все мутно. Горин лишь замечает человекообразное очертание, но намного больше человека, покрытое мехом, рогами и свирепым рыком.", "next": "a3_knife_choice"}, "a3_knife_choice": {"bg": "forest", "speaker": "narrator", "text": "Интерактивное действие. Если есть нож, Горин вспоминает о ноже на ремне.", "choices": [{"text": "Ударить ножом", "next": "a3_knife_check"}, {"text": "Не злить животное", "next": "a3_cave_bad"}]}, "a3_knife_check": {"bg": "forest", "speaker": "narrator", "text": "Проверка предмета: есть ли нож?", "condition": {"flag": "knife", "true": "a3_knife_success", "false": "a3_no_knife"}}, "a3_knife_success": {"bg": "forest", "speaker": "narrator", "text": "Горин поджидает момент и ранит животное в ногу, от чего тот отпускает Горина. Горин убегает в глубь леса.", "next": "a3_andrey_powder", "effects": {"notes": ["Горин освободился от зверя."]}}, "a3_andrey_powder": {"bg": "forest", "speaker": "narrator", "text": "Там он встречает Андрея. Тот заставляет обмазаться сияющей пылью, чтобы избежать преследования зверя. Позже они встретят Родиона и спасут его.", "next": "a3_final_cave", "effects": {"items": ["Сияющая пыль"]}}, "a3_no_knife": {"bg": "forest", "speaker": "narrator", "text": "Горин тянется к ремню, но ножа нет. Он криком просит о помощи. Его утащили в логово животного — в пещеру.", "next": "a3_final_cave"}, "a3_cave_bad": {"bg": "cave", "speaker": "narrator", "text": "Горин не решается ударить животное и кричит о помощи. Его относят в логово животного — в пещеру.", "next": "a3_final_cave"}, "a3_final_cave": {"bg": "cave", "speaker": "matis", "text": "Видимо это здесь…", "emotion": "thinking", "next": "end"}, "end": {"bg": "cave", "speaker": "narrator", "text": "Конец полной текущей версии актов 1–3. Все дальнейшие акты можно выпускать как обновления истории."}};
+const names={"narrator": "", "vadim": "Вадим", "alina": "Алина", "diana": "Диана", "rodion": "Родион", "gorin": "Горин", "matis": "Матис", "dinislam": "Динислам", "andrey": "Андрей", "ded": "Дед", "unknown": "???"};
+let current='start';
+let history=[];
+let logLines=[];
+let state={items:[], clues:[], notes:[], unlocked:['vadim','alina','diana','rodion','gorin','matis','dinislam'], flags:{}, stats:{logic:0, bravery:0}};
+function asset(p){return 'assets/'+p}
+function show(id){['game','chars','inventory','log'].forEach(x=>document.getElementById(x).classList.remove('active'));document.getElementById(id).classList.add('active');renderSide();}
+function toast(t){let el=document.getElementById('toast');el.textContent=t;el.style.display='block';clearTimeout(window.tt);window.tt=setTimeout(()=>el.style.display='none',2200)}
+function applyEffects(e){if(!e)return;
+ if(e.items) e.items.forEach(x=>{if(!state.items.includes(x)){state.items.push(x);toast('Новый предмет: '+x)}});
+ if(e.clues) e.clues.forEach(x=>{if(!state.clues.includes(x)){state.clues.push(x);toast('Новая улика: '+x)}});
+ if(e.notes) e.notes.forEach(x=>{if(!state.notes.includes(x))state.notes.push(x)});
+ if(e.unlock) e.unlock.forEach(x=>{if(!state.unlocked.includes(x)){state.unlocked.push(x);toast('Открыт персонаж: '+(names[x]||x))}});
+ if(e.flags) Object.assign(state.flags,e.flags);
+ if(e.stats) Object.keys(e.stats).forEach(k=>state.stats[k]=(state.stats[k]||0)+e.stats[k]);
+}
+function node(){return story[current]}
+function render(){
+ const n=node(); if(!n)return;
+ if(n.unlock) applyEffects({unlock:[n.unlock]});
+ if(n.effects && !n._done){applyEffects(n.effects); n._done=true;}
+ if(n.condition){current = state.flags[n.condition.flag] ? n.condition.true : n.condition.false; render(); return;}
+ document.getElementById('bg').style.backgroundImage='url('+asset(bgs[n.bg])+')';
+ document.getElementById('name').textContent=names[n.speaker]||'';
+ document.getElementById('text').textContent=n.text||'';
+ const img=(sprites[n.speaker]&&sprites[n.speaker][n.emotion])||(sprites[n.speaker]&&sprites[n.speaker].main);
+ if(img){document.getElementById('portrait').src=asset(img); document.getElementById('portraitBox').style.display='block'}
+ else {document.getElementById('portraitBox').style.display='none'}
+ const choices=document.getElementById('choices');
+ choices.innerHTML='';
+ if(n.choices){choices.style.display='flex';document.getElementById('nextHotspot').style.display='none';
+   n.choices.forEach(c=>{let b=document.createElement('button');b.className='choice';b.textContent=c.text;b.onclick=()=>{applyEffects(c.effects);logLines.push('Выбор: '+c.text);history.push(current);current=c.next;render();};choices.appendChild(b);});
+ } else {choices.style.display='none';document.getElementById('nextHotspot').style.display='block';}
+ renderSide();
+}
+function advance(){const n=node(); if(!n||n.choices)return; logLines.push((names[n.speaker]?names[n.speaker]+': ':'')+(n.text||'')); if(n.next){history.push(current);current=n.next;render();}}
+function prev(){if(history.length){current=history.pop();show('game');render();}}
+function resetGame(){current='start';history=[];logLines=[];state={items:[], clues:[], notes:[], unlocked:['vadim','alina','diana','rodion','gorin','matis','dinislam'], flags:{}, stats:{logic:0, bravery:0}};Object.keys(story).forEach(k=>delete story[k]._done);show('game');render();}
+function renderSide(){
+ const box=document.getElementById('cards'); box.innerHTML='';
+ Object.keys(names).forEach(id=>{if(id==='narrator')return; const unlocked=state.unlocked.includes(id);
+   if(unlocked && cards[id]) box.innerHTML += '<div class="card"><img src="'+asset(cards[id])+'"><div>'+names[id]+'</div></div>';
+   else box.innerHTML += '<div class="card locked"><div style="font-size:70px;text-align:center;position:static;padding-top:120px">?</div><div>'+names[id]+'</div></div>';
+ });
+ const inv=document.getElementById('invList');
+ inv.innerHTML='<h2>Предметы</h2>'+(state.items.length?state.items.map(x=>'<div class="item"><b>'+x+'</b></div>').join(''):'<div class="item">Пока пусто</div>')+
+ '<h2>Улики</h2>'+(state.clues.length?state.clues.map(x=>'<div class="item"><b>'+x+'</b></div>').join(''):'<div class="item">Пока нет</div>')+
+ '<h2>Заметки</h2>'+(state.notes.length?state.notes.map(x=>'<div class="item">'+x+'</div>').join(''):'<div class="item">Пока нет</div>');
+ document.getElementById('logList').innerHTML=logLines.length?logLines.map(x=>'<div class="line">'+x+'</div>').join(''):'<div class="line">Лог пуст</div>';
+}
+render();
+
+let autoMode=false;
+let autoTimer=null;
+
+function saveGame(){
+  try{
+    const payload={current,history,logLines,state};
+    localStorage.setItem('zhigulevsk_save_v1', JSON.stringify(payload));
+    showSaveToast('Игра сохранена');
+  }catch(e){ showSaveToast('Не удалось сохранить'); }
+}
+
+function loadGame(){
+  try{
+    const raw=localStorage.getItem('zhigulevsk_save_v1');
+    if(!raw){ showSaveToast('Сохранений пока нет'); return; }
+    const payload=JSON.parse(raw);
+    current=payload.current||'start';
+    history=payload.history||[];
+    logLines=payload.logLines||[];
+    state=payload.state||state;
+    hideStart();
+    show('game');
+    render();
+    showSaveToast('Сохранение загружено');
+  }catch(e){ showSaveToast('Не удалось загрузить'); }
+}
+
+function startGameFresh(){
+  hideStart();
+  resetGame();
+}
+
+function hideStart(){
+  const o=document.getElementById('startOverlay');
+  if(o) o.style.display='none';
+}
+
+function showSaveToast(text){
+  const el=document.getElementById('saveToast');
+  el.textContent=text;
+  el.style.display='block';
+  clearTimeout(window.__saveToast);
+  window.__saveToast=setTimeout(()=>el.style.display='none',1800);
+}
+
+function toggleAuto(){
+  autoMode=!autoMode;
+  showSaveToast(autoMode?'Авто включено':'Авто выключено');
+  if(autoMode) runAuto();
+  else clearTimeout(autoTimer);
+}
+
+function runAuto(){
+  clearTimeout(autoTimer);
+  if(!autoMode) return;
+  const n=node && node();
+  if(n && !n.choices){
+    autoTimer=setTimeout(()=>{ advance(); runAuto(); }, 1800);
+  } else {
+    autoMode=false;
+  }
+}
+
+const oldRender = render;
+render = function(){
+  oldRender();
+  const d=document.getElementById('dialog');
+  if(d){
+    d.classList.remove('tapPulse');
+    void d.offsetWidth;
+    d.classList.add('tapPulse');
+  }
+  if(autoMode) runAuto();
+};
+
+document.addEventListener('visibilitychange', ()=>{
+  if(document.visibilityState==='hidden') saveGame();
+});
+
+document.addEventListener('touchmove', function(e){
+  if(document.getElementById('game').classList.contains('active')) e.preventDefault();
+}, {passive:false});
+
+</script>
+</body>
+</html>
